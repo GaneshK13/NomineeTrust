@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NomineeLink | Verified Registry</title>
+    <style>
+        :root { --primary: #2563eb; --bg: #f3f4f6; --success: #10b981; --error: #ef4444; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        h2 { margin-top: 0; color: #1f2937; }
+        
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.9rem; color: #4b5563; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 5px; box-sizing: border-box; }
+        
+        button { background: var(--primary); color: white; border: none; padding: 12px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%; }
+        button:hover { opacity: 0.9; }
+        
+        .status { padding: 10px; border-radius: 5px; margin-top: 10px; display: none; }
+        .status.success { background: #d1fae5; color: #065f46; border: 1px solid var(--success); }
+        .status.error { background: #fee2e2; color: #991b1b; border: 1px solid var(--error); }
+
+        .nominee-list { list-style: none; padding: 0; }
+        .nominee-item { border-bottom: 1px solid #eee; padding: 15px 0; display: flex; justify-content: space-between; align-items: center; }
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.75rem; background: var(--success); color: white; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div style="text-align: center; margin-bottom: 30px;">
+        <h1>🏛️ NomineeLink</h1>
+        <p>Centralized Verification & Notification Portal</p>
+    </div>
+
+    <!-- Registration Form -->
+    <div class="card">
+        <h2>🔗 Add New Nominee</h2>
+        <div class="form-group">
+            <label>Nominee Name</label>
+            <input type="text" id="name" placeholder="Ex: Rahul Sharma">
+        </div>
+        <div class="form-group">
+            <label>Relationship</label>
+            <select id="relation">
+                <option value="Spouse">Spouse</option>
+                <option value="Child">Child</option>
+                <option value="Parent">Parent</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>ID Type (Govt Database)</label>
+            <select id="idType">
+                <option value="AADHAAR">Aadhaar (UIDAI)</option>
+                <option value="PAN">PAN (NSDL)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>ID Number</label>
+            <input type="text" id="idNumber" placeholder="Enter ID (Start with '1' for success)">
+            <small style="color: #666;">*Demo: Start with '1' to simulate valid ID.</small>
+        </div>
+        <div class="form-group">
+            <label>Nominee Contact (for Notification)</label>
+            <input type="text" id="contact" placeholder="+91 98765 43210">
+        </div>
+
+        <button onclick="addNominee()">Verify & Register Nominee</button>
+        <div id="msgBox" class="status"></div>
+    </div>
+
+    <!-- Dashboard View -->
+    <div class="card">
+        <h2>🗂 Verified Nominees (Registry)</h2>
+        <ul id="nomineeList" class="nominee-list">
+            <!-- Items will be added here -->
+        </ul>
+    </div>
+</div>
+
+<script>
+    async function addNominee() {
+        const msgBox = document.getElementById('msgBox');
+        msgBox.style.display = 'none';
+
+        const data = {
+            userId: "USER-001", // Hardcoded for demo
+            nomineeName: document.getElementById('name').value,
+            relation: document.getElementById('relation').value,
+            idType: document.getElementById('idType').value,
+            idNumber: document.getElementById('idNumber').value,
+            nomineeContact: document.getElementById('contact').value
+        };
+
+        try {
+            const response = await fetch('http://localhost:3000/api/add-nominee', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                msgBox.className = "status success";
+                msgBox.innerHTML = `✅ <b>Verified:</b> ${result.message}. <br>📂 Synced to DigiLocker ID: ${result.data.digiDocId}`;
+                fetchDashboard(); // Refresh list
+            } else {
+                msgBox.className = "status error";
+                msgBox.innerHTML = `❌ <b>Failed:</b> ${result.error}`;
+            }
+        } catch (error) {
+            msgBox.className = "status error";
+            msgBox.innerHTML = "Server Error. Ensure Node backend is running.";
+        }
+        msgBox.style.display = 'block';
+    }
+
+    async function fetchDashboard() {
+        try {
+            const res = await fetch('http://localhost:3000/api/dashboard');
+            const data = await res.json();
+            const list = document.getElementById('nomineeList');
+            list.innerHTML = '';
+
+            data.verifiedNominees.forEach(n => {
+                const li = document.createElement('li');
+                li.className = 'nominee-item';
+                li.innerHTML = `
+                    <div>
+                        <strong>${n.nomineeName}</strong> (${n.relation})<br>
+                        <small style="color:#666">ID: ${n.idType} - ${n.idNumber}</small>
+                    </div>
+                    <div style="text-align:right">
+                        <span class="badge">Verified</span><br>
+                        <small style="font-size:0.7rem">DigiLocker: Synced</small>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        } catch (e) { console.error(e); }
+    }
+
+    // Load initial data
+    fetchDashboard();
+</script>
+
+</body>
+</html>
